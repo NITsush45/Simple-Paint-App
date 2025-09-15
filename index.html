@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Paint App</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        canvas {
+            border: 1px solid #ccc;
+            background-color: white;
+            cursor: crosshair;
+            margin-bottom: 15px;
+        }
+        button {
+            padding: 8px 16px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .status {
+            margin-top: 10px;
+            font-weight: bold;
+            height: 20px;
+        }
+        .instructions {
+            margin-top: 20px;
+            max-width: 600px;
+            background-color: #f9f9f9;
+            padding: 15px;
+            border-radius: 5px;
+            border-left: 4px solid #4CAF50;
+        }
+    </style>
+</head>
+<body>
+    <h1>Simple Paint App</h1>
+    
+    <div class="container">
+        <canvas id="paintCanvas" width="800" height="500"></canvas>
+        <button id="resetButton">Reset</button>
+        <div id="status" class="status"></div>
+    </div>
+    
+    <div class="instructions">
+        <h3>Instructions:</h3>
+        <ul>
+            <li>Click and drag to draw a circle</li>
+            <li>Click on the canvas to detect if there's a circle (Hit/Miss)</li>
+            <li>Double-click on a circle to delete it</li>
+            <li>Use the Reset button to clear the canvas</li>
+        </ul>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Get canvas and context
+            const canvas = document.getElementById('paintCanvas');
+            const ctx = canvas.getContext('2d');
+            const resetButton = document.getElementById('resetButton');
+            const statusDiv = document.getElementById('status');
+            
+            // Store circles
+            let circles = [];
+            let isDrawing = false;
+            let startX, startY;
+            let currentCircle = null;
+            
+            // Function to generate random color
+            function getRandomColor() {
+                const letters = '0123456789ABCDEF';
+                let color = '#';
+                for (let i = 0; i < 6; i++) {
+                    color += letters[Math.floor(Math.random() * 16)];
+                }
+                return color;
+            }
+            
+            // Function to draw all circles
+            function drawCircles() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                circles.forEach(circle => {
+                    ctx.beginPath();
+                    ctx.arc(circle.x, circle.y, circle.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = circle.color;
+                    ctx.fill();
+                    ctx.strokeStyle = '#000';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                });
+            }
+            
+            // Function to check if point is inside any circle
+            function isPointInCircle(x, y, circle) {
+                return Math.sqrt((x - circle.x) ** 2 + (y - circle.y) ** 2) <= circle.radius;
+            }
+            
+            // Function to find circle at position
+            function findCircleAt(x, y) {
+                // Check from top (last drawn) to bottom (first drawn)
+                for (let i = circles.length - 1; i >= 0; i--) {
+                    if (isPointInCircle(x, y, circles[i])) {
+                        return circles[i];
+                    }
+                }
+                return null;
+            }
+            
+            // Mouse down event - start drawing
+            canvas.addEventListener('mousedown', function(e) {
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                
+                // Check if we're starting on an existing circle
+                const existingCircle = findCircleAt(x, y);
+                
+                if (!existingCircle) {
+                    isDrawing = true;
+                    startX = x;
+                    startY = y;
+                    
+                    // Create a new circle object
+                    currentCircle = {
+                        x: startX,
+                        y: startY,
+                        radius: 0,
+                        color: getRandomColor()
+                    };
+                    
+                    circles.push(currentCircle);
+                }
+            });
+            
+            // Mouse move event - update circle size while drawing
+            canvas.addEventListener('mousemove', function(e) {
+                if (isDrawing && currentCircle) {
+                    const rect = canvas.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    
+                    // Calculate radius based on distance from start point
+                    currentCircle.radius = Math.sqrt((x - startX) ** 2 + (y - startY) ** 2);
+                    
+                    // Redraw all circles
+                    drawCircles();
+                }
+            });
+            
+            // Mouse up event - finish drawing
+            canvas.addEventListener('mouseup', function() {
+                isDrawing = false;
+                currentCircle = null;
+            });
+            
+            // Click event - detect hit or miss
+            canvas.addEventListener('click', function(e) {
+                // Only process if not in the middle of drawing
+                if (!isDrawing) {
+                    const rect = canvas.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    
+                    const circle = findCircleAt(x, y);
+                    statusDiv.textContent = circle ? 'Hit' : 'Miss';
+                    
+                    // Clear status after a short delay
+                    setTimeout(() => {
+                        statusDiv.textContent = '';
+                    }, 1000);
+                }
+            });
+            
+            // Double click event - delete circle
+            canvas.addEventListener('dblclick', function(e) {
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                
+                // Find the circle at this position
+                for (let i = circles.length - 1; i >= 0; i--) {
+                    if (isPointInCircle(x, y, circles[i])) {
+                        // Remove the circle
+                        circles.splice(i, 1);
+                        drawCircles();
+                        statusDiv.textContent = 'Circle deleted';
+                        
+                        // Clear status after a short delay
+                        setTimeout(() => {
+                            statusDiv.textContent = '';
+                        }, 1000);
+                        break;
+                    }
+                }
+            });
+            
+            // Reset button event
+            resetButton.addEventListener('click', function() {
+                circles = [];
+                drawCircles();
+                statusDiv.textContent = 'Canvas cleared';
+                
+                // Clear status after a short delay
+                setTimeout(() => {
+                    statusDiv.textContent = '';
+                }, 1000);
+            });
+            
+            // Initial draw
+            drawCircles();
+        });
+    </script>
+</body>
+</html>
